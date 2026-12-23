@@ -67,7 +67,7 @@ private:
     struct Root : juce::Component { explicit Root (Editor& e) : ed (e) { setOpaque (true); } void paint (juce::Graphics&) override; const juce::Image& face (bool, float); Editor& ed; juce::Image full[2], fit[2]; float fitted[2] { 0, 0 }; };
     void timerCallback() override { tick (look::clock()()); } void changeListenerCallback (juce::ChangeBroadcaster*) override; void run() override;
     Look laf; Root root; std::vector<std::unique_ptr<Dial>> dials; std::vector<std::unique_ptr<Mark>> marks; Words title, number, key, tempo, bars, level, toShelf; juce::TooltipWindow tips { this, 600 };
-    bool day = false, waiting = false; double last = 0, keptAt = -9; juce::CriticalSection plantLock; std::shared_ptr<Plant> ready; std::atomic<bool> asked { false }, growing { false }; int have[3] { -1, -1, -1 };
+    bool day = false, waiting = false; double last = 0, keptAt = -9; juce::CriticalSection plantLock; std::shared_ptr<Plant> ready; std::atomic<bool> asked { false }, growing { false }; std::atomic<int> have[3] { { -1 }, { -1 }, { -1 } };
     friend class Plate; friend class Round;
 };
 } // namespace archive

@@ -200,6 +200,7 @@ void Editor::waitForPlant() { for (int i = 0; i < 2000 && (asked || growing || p
 void Editor::tick (double now)
 {
     const double dt = juce::jlimit (0.0, .1, now - last); last = now; const bool busy = p.digging() || growing || juce::roundToInt (p.value (id::find)) != have[0] || juce::roundToInt (p.value (id::source)) != have[1];
+    if (! growing && ! asked) if (const auto f = p.find(); f != nullptr && (f->spec.seed != have[0] || f->spec.source != have[1] || f->spec.bars != have[2])) { asked = true; notify(); }
     std::shared_ptr<Plant> fresh; { const juce::ScopedLock l (plantLock); if (ready != nullptr && plate.grown <= .02f) std::swap (fresh, ready); waiting = ready != nullptr; } if (fresh != nullptr) { plate.setPlant (fresh); plate.repaint(); }
     if (waiting || (busy && plate.art.has() && plate.grown > 0 && p.digging())) plate.grown = waiting || busy ? juce::jmax (0.0f, plate.grown - (float) dt * 3.4f) : plate.grown; else if (plate.art.has() && plate.grown < 1) plate.grown = juce::jmin (1.0f, plate.grown + (float) dt / 2.6f);
     if (const float to = day ? 1.0f : 0.0f; dayMix != to) { dayMix = to > dayMix ? juce::jmin (to, dayMix + (float) dt * 2.2f) : juce::jmax (to, dayMix - (float) dt * 2.2f); root.repaint(); }
