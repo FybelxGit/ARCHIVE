@@ -33,6 +33,6 @@ for two in range(4):
     for st, ln, n in h: put(sub(ROOT[P.get(n, 0)], ln * STEP), 17 + two * 2, st, .74)
 for b, g in ((9, .4), (17, .8), (25, .5)): put(X, b, 0, g); r = X[::-1][-int(BAR * SR):] * .6 * g; i = int(b * BAR * SR); D[i - len(r):i] += r[:, None]
 drums = np.zeros(N, bool); a = f(A, 140, 'high'); low = np.where((np.arange(N) > 9 * BAR * SR) & (np.arange(N) < 25 * BAR * SR), 1., 0.); low = np.convolve(low, np.ones(2400) / 2400, 'same')[:, None]
-M = (a * low + A * (1 - low)) * 1.25 * duck[:, None] + D * .86; M = np.where(np.abs(M) > .6, np.sign(M) * (.6 + .36 * np.tanh((np.abs(M) - .6) / .36)), M); e = int(32.2 * BAR * SR); M[e:] *= np.linspace(1, 0, N - e)[:, None] ** 1.5; M *= .89 / np.abs(M).max()
+M = (a * low * 1.45 + A * (1 - low) * 2.15) * duck[:, None] + D * .62; M = np.where(np.abs(M) > .6, np.sign(M) * (.6 + .36 * np.tanh((np.abs(M) - .6) / .36)), M); e = int(32.2 * BAR * SR); M[e:] *= np.linspace(1, 0, N - e)[:, None] ** 1.5; M *= .89 / np.abs(M).max()
 w = wave.open(sys.argv[2], "wb"); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((M * 32767).astype(np.int16).tobytes()); w.close()
 print("rms", [round(20 * np.log10(np.sqrt((M[int(a * BAR * SR):int(b * BAR * SR)] ** 2).mean()) + 1e-9), 1) for a, b in ((1, 5), (5, 9), (9, 13), (13, 17), (17, 21), (21, 25), (25, 29), (29, 32))])
