@@ -53,9 +53,21 @@ void Dial::mouseDoubleClick (const juce::MouseEvent&) { p.beginChangeGesture(); 
 void Dial::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) { p.beginChangeGesture(); p.setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, p.getValue() + w.deltaY * (e.mods.isShiftDown() ? .03f : .16f))); p.endChangeGesture(); }
 
 // ------------------------------------------------------------ buttons, marks, words
+/** soft light as a picture: gradients with see-through ends do not come out the same on every graphics driver */
+static juce::Image glowRing (float r, float wide, bool day)
+{
+    const juce::int64 key = 0x61726368000000ll + juce::roundToInt (r * 4) * 4096 + juce::roundToInt (wide * 4) * 2 + (day ? 1 : 0); auto im = juce::ImageCache::getFromHashCode (key); if (im.isValid()) return im;
+    const float R = r + wide * 2.4f; const int n = juce::roundToInt (R * 2 * 1.5f); im = juce::Image (juce::Image::ARGB, n, n, true, juce::SoftwareImageType()); juce::Image::BitmapData d (im, juce::Image::BitmapData::writeOnly); const auto c = day ? juce::Colour (0xff14151c) : juce::Colour (0xffc4d8ff);
+    for (int y = 0; y < n; ++y) for (int x = 0; x < n; ++x) { const float u = (std::hypot ((float) x + .5f - (float) n / 2, (float) y + .5f - (float) n / 2) / 1.5f - r) / wide; juce::PixelARGB q ((juce::uint8) (255 * (u * u > 5.6f ? 0.0f : std::exp (-u * u))), c.getRed(), c.getGreen(), c.getBlue()); q.premultiply(); *(juce::PixelARGB*) d.getPixelPointer (x, y) = q; } juce::ImageCache::addImageToCache (im, key); return im;
+}
 static void halo (juce::Graphics& g, float cx, float cy, float r, float wide, float amount, bool day)
 {   // light (or shade) that hugs a circle
-    if (amount <= .004f) return; const float R = r + wide * 2.2f; juce::ColourGradient cg (juce::Colours::transparentBlack, cx, cy, juce::Colours::transparentBlack, cx + R, cy, true); const auto c = day ? juce::Colour (0xff14151c) : juce::Colour (0xffc4d8ff); for (int i = 0; i <= 24; ++i) { const float u = (float) i / 24, d = (u * R - r) / wide; cg.addColour (juce::jlimit (0.001, .999, (double) u), c.withAlpha (juce::jlimit (0.0f, 1.0f, amount * std::exp (-d * d)))); } g.setGradientFill (cg); g.fillEllipse (cx - R, cy - R, R * 2, R * 2);
+    if (amount <= .004f) return; const float R = r + wide * 2.4f; g.setOpacity (juce::jmin (1.0f, amount)); g.drawImage (glowRing (r, wide, day), juce::Rectangle<float> (cx - R, cy - R, R * 2, R * 2)); g.setOpacity (1);
+}
+static juce::Image beam (bool day)
+{   // the line that moves over the engraving, 24 wide, with its glow
+    const juce::int64 key = 0x6265616d000000ll + (day ? 1 : 0); auto i = juce::ImageCache::getFromHashCode (key); if (i.isValid()) return i; i = juce::Image (juce::Image::ARGB, 48, 748, true, juce::SoftwareImageType()); juce::Image::BitmapData d (i, juce::Image::BitmapData::writeOnly); const auto c = look::ink (day);
+    for (int y = 0; y < 748; ++y) for (int x = 0; x < 48; ++x) { const float u = ((float) x + .5f - 24) / 2, v = smooth01 (0, 150, (float) y) * smooth01 (748, 598, (float) y), k = juce::jmin (1.0f, .92f * std::exp (-u * u / .5f) + .20f * std::exp (-u * u / 14) + .06f * std::exp (-u * u / 50)); juce::PixelARGB q ((juce::uint8) (255 * k * v), c.getRed(), c.getGreen(), c.getBlue()); q.premultiply(); *(juce::PixelARGB*) d.getPixelPointer (x, y) = q; } juce::ImageCache::addImageToCache (i, key); return i;
 }
 void Round::paint (juce::Graphics& g)
 {
@@ -120,7 +132,7 @@ void Plate::tick (double now, double dt)
 void Plate::paint (juce::Graphics& g)
 {
     art.paint (g); const bool dy = day(); g.setColour (ink (.9f)); for (auto& s : specks) { g.setColour (ink (.85f * juce::jlimit (0.0f, 1.0f, s.life))); g.fillEllipse (s.x - s.r, s.y - s.r * .7f, s.r * 2, s.r * 1.4f); }
-    if (place >= 0) { const float x = Plant::X0 + (Plant::X1 - Plant::X0) * place, a = 1 - .75f * flick; for (auto q : { std::pair<float, float> { 16, .05f + .06f * glow }, { 5, .10f + .10f * glow }, { 1.5f, dy ? .75f : .9f } }) { juce::ColourGradient c (ink (0), x, 96, ink (0), x, 470, false); c.addColour (.2, ink (q.second * a)); c.addColour (.8, ink (q.second * a)); g.setGradientFill (c); g.fillRect (x - q.first / 2, 96.0f, q.first, 374.0f); } }
+    if (place >= 0) { const float x = Plant::X0 + (Plant::X1 - Plant::X0) * place, a = 1 - .75f * flick; juce::ignoreUnused (dy); g.setOpacity (a * (.72f + .28f * glow)); g.drawImage (beam (dy), juce::Rectangle<float> (x - 12, 96, 24, 374)); g.setOpacity (1); }
     static const char* n[] { "I", "II", "III", "IV", "V", "VI", "VII", "VIII" }; const int now = place >= 0 && lit == 0 ? juce::jlimit (0, 7, (int) (place * 8)) : -1; for (int i = 0; i < 8; ++i) { const bool on = (lit >> i & 1) != 0 || i == now; g.setColour (ink (on ? 1.0f : .58f)); print (g, n[i], Plant::X0 + (Plant::X1 - Plant::X0) * ((float) i + .5f) / 8, 486, look::serif (on ? 16.0f : 14.0f)); }
 }
 
